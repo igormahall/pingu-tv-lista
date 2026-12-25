@@ -1,17 +1,25 @@
 <!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><title>Trailer</title><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{width:100%;height:100%;border:0}</style><body><script>
-// Uso: trailer.html#CODIGO_DO_VIDEO. Mostra o player do YouTube e avisa a página de fora sobre o andamento.
+// Uso: trailer.html#CODIGO_DO_VIDEO. Com ?l=en (trailer em inglês), pede a legenda traduzida. Mostra o player do YouTube e avisa a página de fora sobre o andamento.
 (function () {
-  var id = location.hash.slice(1), YT = 'https://www.youtube.com';
+  var id = location.hash.slice(1), lingua = (/[?&]l=([a-z]{2})/.exec(location.search) || [])[1] || '', YT = 'https://www.youtube.com';
   if (!/^[\w-]{11}$/.test(id)) return;
   var f = document.createElement('iframe');
   f.allow = 'autoplay; encrypted-media';
   f.src = YT + '/embed/' + id + '?autoplay=1&enablejsapi=1&rel=0&hl=pt-BR&cc_lang_pref=pt&origin=' + encodeURIComponent(location.origin);
   // A TV às vezes recusa o início automático ou pausa sozinha: insiste, e na terceira vez começa sem som e o devolve logo depois.
   var quer = true, estado = -1, tentativas = 0, calado = false;
-  function cmd(c) { mandar({ event: 'command', func: c, args: [] }); }
+  function cmd(c, a) { mandar({ event: 'command', func: c, args: a || [] }); }
+  // Trailer em outra língua: legenda em português, traduzida pelo YouTube. Sem legenda no vídeo, nada acontece.
+  var legendas = 0;
+  function legendar() {
+    if (!lingua || lingua === 'pt' || legendas > 4) return;
+    if (legendas++ === 0) { cmd('loadModule', ['captions']); return; }
+    cmd('setOption', ['captions', 'track', { languageCode: lingua, translationLanguage: { languageCode: 'pt', languageName: 'Português' } }]);
+  }
   setInterval(function () {
-    if (estado === 1) { tentativas = 0; if (calado) { calado = false; cmd('unMute'); } return; }
+    if (calado) { calado = false; cmd('unMute'); }  // também durante o anúncio, que não avisa que está tocando
+    if (estado === 1) { tentativas = 0; legendar(); return; }
     if (!quer || estado === 0 || estado === 3 || tentativas > 9) return;
     if (++tentativas === 3) { calado = true; cmd('mute'); }
     cmd('playVideo');
