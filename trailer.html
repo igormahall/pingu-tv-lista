@@ -7,11 +7,20 @@
   var f = document.createElement('iframe');
   f.allow = 'autoplay; encrypted-media';
   f.src = YT + '/embed/' + id + '?autoplay=1&enablejsapi=1&rel=0&hl=pt-BR&cc_lang_pref=pt&origin=' + encodeURIComponent(location.origin);
+  // A TV às vezes recusa o início automático ou pausa sozinha: insiste, e na terceira vez começa sem som e o devolve logo depois.
+  var quer = true, estado = -1, tentativas = 0, calado = false;
+  function cmd(c) { mandar({ event: 'command', func: c, args: [] }); }
+  setInterval(function () {
+    if (estado === 1) { tentativas = 0; if (calado) { calado = false; cmd('unMute'); } return; }
+    if (!quer || estado === 0 || estado === 3 || tentativas > 9) return;
+    if (++tentativas === 3) { calado = true; cmd('mute'); }
+    cmd('playVideo');
+  }, 1200);
   function mandar(o) { f.contentWindow.postMessage(JSON.stringify(o), YT); }
   addEventListener('message', function (e) {
-    if (e.source === f.contentWindow && e.origin === YT) { if (parent !== window) parent.postMessage(e.data, '*'); return; }
+    if (e.source === f.contentWindow && e.origin === YT) { try { var i = JSON.parse(e.data).info; if (i && i.playerState !== undefined) estado = i.playerState; } catch (x) {} if (parent !== window) parent.postMessage(e.data, '*'); return; }
     var c = { tocar: 'playVideo', pausar: 'pauseVideo' }[e.data];
-    if (e.source === parent && c) mandar({ event: 'command', func: c, args: [] });
+    if (e.source === parent && c) { quer = c === 'playVideo'; tentativas = 0; cmd(c); }
   });
   f.onload = function () { setInterval(function () { mandar({ event: 'listening', id: 1 }); }, 700); };
   document.body.appendChild(f);
