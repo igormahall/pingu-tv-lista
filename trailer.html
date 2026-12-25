@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><title>Trailer</title><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{width:100%;height:100%;border:0}</style><body><script>
+// Uso: trailer.html#CODIGO_DO_VIDEO. Mostra o player do YouTube e avisa a página de fora sobre o andamento.
+(function () {
+  var id = location.hash.slice(1), YT = 'https://www.youtube.com';
+  if (!/^[\w-]{11}$/.test(id)) return;
+  var f = document.createElement('iframe');
+  f.allow = 'autoplay; encrypted-media';
+  f.src = YT + '/embed/' + id + '?autoplay=1&enablejsapi=1&rel=0&hl=pt-BR&cc_lang_pref=pt&origin=' + encodeURIComponent(location.origin);
+  function mandar(o) { f.contentWindow.postMessage(JSON.stringify(o), YT); }
+  addEventListener('message', function (e) {
+    if (e.source === f.contentWindow && e.origin === YT) { if (parent !== window) parent.postMessage(e.data, '*'); return; }
+    var c = { tocar: 'playVideo', pausar: 'pauseVideo' }[e.data];
+    if (e.source === parent && c) mandar({ event: 'command', func: c, args: [] });
+  });
+  f.onload = function () { setInterval(function () { mandar({ event: 'listening', id: 1 }); }, 700); };
+  document.body.appendChild(f);
+})();
+</script></body></html>
